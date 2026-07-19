@@ -59,7 +59,8 @@ public class SystemParameters
 
     [Category("摄像参数")]
     [DisplayName("默认抓图通道")]
-    [Description("称重时自动抓图使用的通道号（从1开始）")]
+    [Description("称重预览与自动抓图使用的通道，下拉自设备真实通道列表（需先连接摄像机）")]
+    [Editor(typeof(CaptureChannelPropertyEditor), typeof(CaptureChannelPropertyEditor))]
     public int CaptureChannel { get; set; } = 1;
 
     [Category("存储参数")]

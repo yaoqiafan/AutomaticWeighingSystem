@@ -30,7 +30,7 @@ public partial class App : PrismApplication
             "LxAws", "weighing.db");
 
     // TODO: 打包前将 DevAutoLogin 改为 false
-    private const bool DevAutoLogin = true;
+    private const bool DevAutoLogin = false;
 
     #region 程序启动与自检
 

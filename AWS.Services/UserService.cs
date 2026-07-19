@@ -13,7 +13,10 @@ public class UserService : IUserService
     private readonly AwsDbContext _context;
 
     public User? CurrentUser { get; private set; }
-    public bool IsAdmin => CurrentUser?.Role is UserRole.Admin or UserRole.SuperUser;
+    // 角色分层递进：操作员 < 管理员 < 超级用户（枚举值 0 < 1 < 99），用 >= 天然实现"高包含低"
+    public bool IsOperator  => CurrentUser is not null;
+    public bool IsAdmin     => CurrentUser?.Role >= UserRole.Admin;
+    public bool IsSuperUser => CurrentUser?.Role >= UserRole.SuperUser;
 
     public UserService(AwsDbContext context)
     {

@@ -143,6 +143,8 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+
+
             <TextBlock
                 Grid.Column="0"
                 Margin="12,0"
@@ -181,6 +183,9 @@
         </Grid>
     </pf:Window.NonClientAreaContent>
 
+
+
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition />
@@ -193,16 +198,40 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!--  左侧导航  -->
             <Border
                 Grid.Column="0"
+                pf:Growl.ShowMode="Prepend"
+                pf:Growl.Token="demo-growl"
                 BorderBrush="{DynamicResource PrimaryBrush}"
                 BorderThickness="0,0,1,0">
+                <DockPanel Width="180">
+                    <!--  注销登录（固定在底部）  -->
+                    <Button
+                        DockPanel.Dock="Bottom"
+                        Height="38"
+                        Margin="5,8,5,5"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource PrimaryBrush}"
+                        BorderThickness="1"
+                        Command="{Binding LogoutCommand}">
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
+                            <pf:PackIcon
+                                Width="16"
+                                Height="16"
+                                VerticalAlignment="Center"
+                                Kind="Logout" />
+                            <TextBlock
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center"
+                                Text="注销登录" />
+                        </StackPanel>
+                    </Button>
                 <ctrl:Sidebar
                     x:Name="SideNav"
-                    Width="180"
                     Margin="5"
                     Background="Transparent"
                     SelectedItem="{Binding SelectedMenuItem, Mode=TwoWay}">
@@ -246,7 +275,7 @@
                     <ctrl:SidebarItem
                         Header="综合管理"
                         Tag="BasicDataView"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        IsEnabled="{Binding IsAdmin}">
                         <ctrl:SidebarItem.Icon>
                             <pf:PackIcon
                                 Width="18"
@@ -259,7 +288,7 @@
                     <ctrl:SidebarItem
                         Header="参数管理"
                         Tag="ParameterManageView"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        IsEnabled="{Binding IsSuperUser}">
                         <ctrl:SidebarItem.Icon>
                             <pf:PackIcon
                                 Width="18"
@@ -272,7 +301,7 @@
                     <ctrl:SidebarItem
                         Header="用户管理"
                         Tag="UserManageView"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        IsEnabled="{Binding IsAdmin}">
                         <ctrl:SidebarItem.Icon>
                             <pf:PackIcon
                                 Width="18"
@@ -281,8 +310,9 @@
                         </ctrl:SidebarItem.Icon>
                     </ctrl:SidebarItem>
 
-                    <!--  摄像管理  -->
-                    <ctrl:SidebarItem Header="摄像管理" Tag="CameraManageView">
+                    <!--  摄像管理（管理员及以上）  -->
+                    <ctrl:SidebarItem Header="摄像管理" Tag="CameraManageView"
+                        IsEnabled="{Binding IsAdmin}">
                         <ctrl:SidebarItem.Icon>
                             <pf:PackIcon
                                 Width="18"
@@ -295,8 +325,7 @@
                     <ctrl:SidebarItem
                         Header="云同步"
                         IsEnabled="False"
-                        Tag="CloudSyncView"
-                        Visibility="{Binding IsAdmin, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        Tag="CloudSyncView">
                         <ctrl:SidebarItem.Icon>
                             <pf:PackIcon
                                 Width="18"
@@ -305,6 +334,7 @@
                         </ctrl:SidebarItem.Icon>
                     </ctrl:SidebarItem>
                 </ctrl:Sidebar>
+                </DockPanel>
             </Border>
 
             <!--  右侧内容区（页面切换过渡动画）  -->
@@ -313,6 +343,9 @@
                 prism:RegionManager.RegionName="{x:Static shell:RegionNames.Main}"
                 TransitionMode="Right2LeftWithFade"
                 TransitionStoryboard="{StaticResource Right2LeftWithFadeTransition}" />
+
+
+          
         </Grid>
 
         <!--  ══ 日志面板（滑入/滑出动画） ══  -->
@@ -621,6 +654,7 @@
 
 
     </Grid>
+
 
     <i:Interaction.Triggers>
         <i:EventTrigger EventName="Loaded">

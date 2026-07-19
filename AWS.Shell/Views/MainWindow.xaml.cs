@@ -4,6 +4,7 @@ using AWS.Data;
 using AWS.Shell.ViewModels;
 using PF.UI.Controls;
 using PF.UI.Shared.Data;
+using PF.UI.Shared.Data.MaterialColors;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Media;
@@ -144,27 +145,58 @@ public partial class MainWindow : PF.UI.Controls.Window
         }
     }
 
+    private bool _closeConfirmed = false; // 防止递归关闭的标志
+
+   
 
     private async void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
-
-
-
-       var result =  MessageBox.Show("确定要退出系统吗？",
-            "退出提示",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (result == MessageBoxResult.Yes)
+        try
         {
+            // 1. 如果已经确认关闭，直接放行
+            if (_closeConfirmed)
+            {
+                _closeConfirmed = false;
+                return;
+            }
+
+            // 2. 取消本次关闭，等待用户确认
+            e.Cancel = true;
+
+            // 3. 用 TaskCompletionSource 将回调转为 Task
+            var tcs = new TaskCompletionSource<bool>();
+            Growl.Ask("确认关闭软件？", isConfirmed =>
+            {
+                tcs.SetResult(isConfirmed); // 用户点击后设置结果
+                return true;
+            });
+
+            // 4. 等待用户选择结果
+            bool confirmed = await tcs.Task;
+
+            // 5. 根据结果决定是否真正关闭
+            if (confirmed)
+            {
+                // 可选：执行删除等业务逻辑
+                // await DeleteRecordAsync();
+
+                _closeConfirmed = true;   // 标记为已确认
+                this.Close();
+                Environment.Exit(0);// 重新触发关闭（这次会跳过确认）
+            }
+            e.Cancel = true;
+            // 否则什么都不做，窗口保持打开
+        }
+        catch (Exception ex)
+        {
+            // 异常时保持窗口打开，并记录日志（请替换为你的日志方式）
+            // Logger.LogError(ex, "关闭确认失败");
+            e.Cancel = true;
             Environment.Exit(0);
         }
-        else
-        {
-            // 用户点击了“否”，取消关闭操作，程序继续运行
-            e.Cancel = true;
-        }
     }
+
+
 
 
 }

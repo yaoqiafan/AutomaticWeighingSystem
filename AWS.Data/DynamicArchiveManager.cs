@@ -126,6 +126,53 @@ public class DynamicArchiveManager
         }
     }
 
+    public async Task UpdateAsync(int year, WeighingArchiveRecord record)
+    {
+        await EnsureTableExistsAsync(year);
+
+        var sql = $"""
+            UPDATE {TableName(year)} SET
+                TicketNo=@p0, VehiclePlate=@p1, CustomerName=@p2, GoodsName=@p3,
+                FirstWeighTime=@p4, FirstWeight=@p5, SecondWeighTime=@p6, SecondWeight=@p7,
+                GrossWeight=@p8, TareWeight=@p9, NetWeight=@p10, OperatorName=@p11, ArchivedAt=@p12,
+                PricePerUnit=@p13, TotalAmount=@p14, Remark=@p15,
+                FirstWeighImagePath=@p16, SecondWeighImagePath=@p17
+            WHERE Id=@id
+            """;
+
+        var conn = _context.Database.GetDbConnection();
+        await conn.OpenAsync();
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            AddParam(cmd, "@p0", record.TicketNo);
+            AddParam(cmd, "@p1", (object?)record.VehiclePlate ?? DBNull.Value);
+            AddParam(cmd, "@p2", record.CustomerName);
+            AddParam(cmd, "@p3", record.GoodsName);
+            AddParam(cmd, "@p4", record.FirstWeighTime.ToString("O"));
+            AddParam(cmd, "@p5", record.FirstWeight);
+            AddParam(cmd, "@p6", record.SecondWeighTime.ToString("O"));
+            AddParam(cmd, "@p7", record.SecondWeight);
+            AddParam(cmd, "@p8", record.GrossWeight);
+            AddParam(cmd, "@p9", record.TareWeight);
+            AddParam(cmd, "@p10", record.NetWeight);
+            AddParam(cmd, "@p11", record.OperatorName);
+            AddParam(cmd, "@p12", record.ArchivedAt.ToString("O"));
+            AddParam(cmd, "@p13", (object?)record.PricePerUnit ?? DBNull.Value);
+            AddParam(cmd, "@p14", (object?)record.TotalAmount ?? DBNull.Value);
+            AddParam(cmd, "@p15", (object?)record.Remark ?? DBNull.Value);
+            AddParam(cmd, "@p16", (object?)record.FirstWeighImagePath ?? DBNull.Value);
+            AddParam(cmd, "@p17", (object?)record.SecondWeighImagePath ?? DBNull.Value);
+            AddParam(cmd, "@id", record.Id);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            await conn.CloseAsync();
+        }
+    }
+
     public async Task DeleteAsync(int year, long id)
     {
         await EnsureTableExistsAsync(year);

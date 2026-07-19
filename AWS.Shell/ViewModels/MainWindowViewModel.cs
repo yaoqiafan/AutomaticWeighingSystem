@@ -74,6 +74,7 @@ public class MainWindowViewModel : BindableBase
     public string CurrentUserDisplay { get => _currentUserDisplay; private set => SetProperty(ref _currentUserDisplay, value); }
 
     public bool IsAdmin => _userService.IsAdmin;
+    public bool IsSuperUser => _userService.IsSuperUser;
 
     private Brush _serialPortStatusBrush = Brushes.Gray;
     public Brush SerialPortStatusBrush { get => _serialPortStatusBrush; private set => SetProperty(ref _serialPortStatusBrush, value); }
@@ -112,6 +113,7 @@ public class MainWindowViewModel : BindableBase
     public DelegateCommand ToggleLogPanelCommand { get; }
     public DelegateCommand ClearLogCommand { get; }
     public DelegateCommand ReloadSerialPortCommand { get; }
+    public DelegateCommand LogoutCommand { get; }
 
     public MainWindowViewModel(IUserService userService,
         ISerialPortService serialPortService,
@@ -146,6 +148,7 @@ public class MainWindowViewModel : BindableBase
         ToggleLogPanelCommand = new DelegateCommand(() => IsLogPanelOpen = !IsLogPanelOpen);
         ClearLogCommand = new DelegateCommand(_logService.Clear);
         ReloadSerialPortCommand = new DelegateCommand(ReloadSerialPort);
+        LogoutCommand = new DelegateCommand(OnLogout);
     }
 
     private void OnLoaded()
@@ -231,6 +234,33 @@ public class MainWindowViewModel : BindableBase
         UpdateSerialPortStatus();
     }
 
+    private void OnLogout()
+    {
+        if (System.Windows.MessageBox.Show("确认注销当前登录？", "注销登录",
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question)
+            != System.Windows.MessageBoxResult.Yes)
+            return;
+
+        var previous = _userService.CurrentUser?.Username;
+        _userService.Logout();
+        _logService.Info($"用户 {previous} 已注销登录", "登录");
+
+        // 重新弹出登录窗口
+        var login = Prism.Ioc.ContainerLocator.Container.Resolve<AWS.Shell.Views.LoginWindow>();
+        login.Owner = System.Windows.Application.Current.MainWindow;
+        if (login.ShowDialog() != true)
+        {
+            // 未重新登录：退出程序
+            System.Windows.Application.Current.Shutdown();
+            return;
+        }
+
+        // 刷新用户显示与权限，并回到默认页（重置状态、按新角色重估权限）
+        UpdateUserDisplay();
+        _regionManager.RequestNavigate(RegionNames.Main, nameof(AWS.UI.Views.Weighing.WeighingView));
+        _logService.Info($"用户 {_userService.CurrentUser?.Username} 已登录", "登录");
+    }
+
     private void UpdateUserDisplay()
     {
         var user = _userService.CurrentUser;
@@ -241,6 +271,7 @@ public class MainWindowViewModel : BindableBase
                 _                             => "操作员"
             }})";
         RaisePropertyChanged(nameof(IsAdmin));
+        RaisePropertyChanged(nameof(IsSuperUser));
     }
 
     private void UpdateCameraStatus()

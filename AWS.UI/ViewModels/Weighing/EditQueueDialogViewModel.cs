@@ -18,6 +18,10 @@ public class EditQueueDialogViewModel : BindableBase
 
     public WeighingQueue QueueItem { get; }
 
+    // 基础数据维护的车牌 / 客户列表（供 SearchComboBox 下拉选择）
+    public IEnumerable<string> PlateOptions { get; }
+    public IEnumerable<string> CustomerOptions { get; }
+
     private string _vehiclePlate = string.Empty;
     public string VehiclePlate { get => _vehiclePlate; set => SetProperty(ref _vehiclePlate, value); }
 
@@ -42,12 +46,17 @@ public class EditQueueDialogViewModel : BindableBase
     public EditQueueDialogViewModel(
         WeighingQueue item,
         Func<long, string, string, string, string?, double, Task<bool>> updateFunc,
-        ILogService log)
+        ILogService log,
+        IEnumerable<string>? plateOptions = null,
+        IEnumerable<string>? customerOptions = null)
     {
         QueueItem = item;
         _updateFunc = updateFunc;
         _log = log;
         _dispatcher = Dispatcher.CurrentDispatcher;
+        // 保证当前记录已有的车牌/客户一定在选项中，避免下拉选不中导致原值被清空
+        PlateOptions = WithValue(plateOptions, item.VehiclePlate);
+        CustomerOptions = WithValue(customerOptions, item.CustomerName);
 
         _vehiclePlate = item.VehiclePlate ?? string.Empty;
         _customerName = item.CustomerName;
@@ -57,6 +66,14 @@ public class EditQueueDialogViewModel : BindableBase
 
         SaveCommand = new DelegateCommand(async () => await SaveAsync());
         CancelCommand = new DelegateCommand(() => CloseWindow?.Invoke());
+    }
+
+    private static List<string> WithValue(IEnumerable<string>? options, string? current)
+    {
+        var list = options?.ToList() ?? [];
+        if (!string.IsNullOrWhiteSpace(current) && !list.Contains(current))
+            list.Insert(0, current);
+        return list;
     }
 
     private async Task SaveAsync()

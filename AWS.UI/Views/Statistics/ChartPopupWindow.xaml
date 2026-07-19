@@ -49,6 +49,7 @@
         <Grid Grid.Row="1">
             <lvc:CartesianChart
                 LegendPosition="Right"
+                Background="Transparent"
                 LegendTextPaint="{Binding LegendTextPaint}"
                 Series="{Binding CartesianSeries}"
                 TooltipTextPaint="{Binding TooltipTextPaint}"
@@ -58,6 +59,7 @@
 
             <lvc:PieChart
                 LegendPosition="Right"
+                Background="Transparent"
                 LegendTextPaint="{Binding LegendTextPaint}"
                 Series="{Binding PieSeries}"
                 TooltipTextPaint="{Binding TooltipTextPaint}"

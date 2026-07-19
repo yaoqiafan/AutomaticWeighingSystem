@@ -247,26 +247,24 @@
                             Margin="0,0,0,2"
                             Style="{StaticResource FieldLabel}"
                             Text="车牌号（可空）" />
-                        <TextBox
+                        <pf:SearchComboBox
                             Height="30"
                             Margin="0,0,0,8"
-                            Padding="8,0"
-                            VerticalContentAlignment="Center"
                             FontSize="13"
-                            Text="{Binding VehiclePlate, UpdateSourceTrigger=PropertyChanged}" />
+                            ItemsSource="{Binding PlateOptions}"
+                            SelectedItem="{Binding VehiclePlate, Mode=TwoWay}" />
 
                         <!--  客户名称  -->
                         <TextBlock
                             Margin="0,0,0,2"
                             Style="{StaticResource FieldLabel}"
                             Text="客户名称（可选）" />
-                        <TextBox
+                        <pf:SearchComboBox
                             Height="30"
                             Margin="0,0,0,8"
-                            Padding="8,0"
-                            VerticalContentAlignment="Center"
                             FontSize="13"
-                            Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" />
+                            ItemsSource="{Binding CustomerOptions}"
+                            SelectedItem="{Binding CustomerName, Mode=TwoWay}" />
 
                         <!--  货物类别  -->
                         <TextBlock
@@ -425,7 +423,7 @@
                             FontSize="{DynamicResource FontSize.H3.Subtitle}"
                             Foreground="{DynamicResource WarningBrush}"
                             Text="摄像机未连接"
-                            Visibility="{Binding IsCameraConnected, Converter={StaticResource BoolVis}}" />
+                            Visibility="{Binding IsCameraDisconnected, Converter={StaticResource BoolVis}}" />
                     </Grid>
 
                     <!--  今日收货净重  -->

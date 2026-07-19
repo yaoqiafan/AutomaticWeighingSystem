@@ -8,9 +8,12 @@ public class HikvisionCameraService : ICameraService
 {
     private int _userId = -1;
     private int _realHandle = -1;
-    private NET_DVR_DEVICEINFO_V30 _deviceInfo;
+    private HCNetSDKApi.NET_DVR_DEVICEINFO_V30 _deviceInfo;
     private readonly object _lock = new();
     private bool _disposed;
+    private readonly ILogService? _log;
+
+    public HikvisionCameraService(ILogService? log = null) => _log = log;
 
     public bool IsLoggedIn => _userId >= 0;
     public event EventHandler? LoginStatusChanged;
@@ -20,7 +23,7 @@ public class HikvisionCameraService : ICameraService
         lock (_lock)
         {
             if (_userId >= 0) Logout();
-            _deviceInfo = new NET_DVR_DEVICEINFO_V30();
+            _deviceInfo = new HCNetSDKApi.NET_DVR_DEVICEINFO_V30();
             _userId = HCNetSDKApi.NET_DVR_Login_V30(ip, (ushort)port, user, pwd, ref _deviceInfo);
             LoginStatusChanged?.Invoke(this, EventArgs.Empty);
             return _userId >= 0;
@@ -68,7 +71,7 @@ public class HikvisionCameraService : ICameraService
             StopPreview();
             if (!IsLoggedIn || hwnd == IntPtr.Zero) return;
 
-            var info = new NET_DVR_PREVIEWINFO
+            var info = new HCNetSDKApi.NET_DVR_PREVIEWINFO
             {
                 lChannel     = channel,
                 dwStreamType = 0,
@@ -78,9 +81,13 @@ public class HikvisionCameraService : ICameraService
                 bPassbackRecord = false,
                 byPreviewMode = 0,
                 byProtoType   = 0,
-                byRes         = new byte[2]
+                byRes         = new byte[215]
             };
-            _realHandle = HCNetSDKApi.NET_DVR_RealPlay_V40(_userId, ref info, IntPtr.Zero, IntPtr.Zero);
+            _realHandle = HCNetSDKApi.NET_DVR_RealPlay_V40(_userId, ref info, null, IntPtr.Zero);
+            if (_realHandle < 0)
+                _log?.Warn($"预览启动失败 通道{channel}，{HCNetSDKError.GetLastError()}", "摄像");
+            else
+                _log?.Info($"预览已启动 通道{channel}", "摄像");
         }
     }
 
@@ -105,7 +112,7 @@ public class HikvisionCameraService : ICameraService
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
-                var para = new NET_DVR_JPEGPARA { wPicSize = 0xFF, wPicQuality = 0 };
+                var para = new HCNetSDKApi.NET_DVR_JPEGPARA { wPicSize = 0xFF, wPicQuality = 0 };
                 var buf = new byte[400_000];
                 uint actualSize = 0;
 

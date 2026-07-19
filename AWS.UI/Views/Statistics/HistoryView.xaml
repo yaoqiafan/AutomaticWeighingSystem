@@ -4,9 +4,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pf="clr-namespace:PF.UI.Controls;assembly=PF.UI.Controls"
     xmlns:prism="http://prismlibrary.com/"
+    xmlns:conv="clr-namespace:AWS.UI.Converters"
     prism:ViewModelLocator.AutoWireViewModel="True">
 
     <UserControl.Resources>
+        <conv:PathToUriConverter x:Key="PathToUri" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
         <Style x:Key="TypeBtn" TargetType="Button">
             <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="16,0" />
@@ -359,7 +362,85 @@
                     </DataGrid.ContextMenu>
                     <DataGrid.RowDetailsTemplate>
                         <DataTemplate>
-                            <Grid Margin="8" Background="{DynamicResource ContentBrush}">
+                          <StackPanel Margin="8" Background="{DynamicResource ContentBrush}">
+
+                            <!--  记录数据（可编辑，仅管理员）  -->
+                            <Border Margin="0,0,0,8" Padding="12,10"
+                                    Background="{DynamicResource RegionBrush}" CornerRadius="6">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center"
+                                                   FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                                   Text="记录数据" />
+                                        <Button DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                                Height="28" Padding="14,0"
+                                                Background="#4CAF50" BorderThickness="0" Foreground="White"
+                                                Content="保存修改"
+                                                IsEnabled="{Binding DataContext.IsAdmin, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Command="{Binding DataContext.SaveWeighingEditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </DockPanel>
+                                    <Grid IsEnabled="{Binding DataContext.IsAdmin, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="6" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="6" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockDefault}">
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="Margin" Value="0,0,6,0" />
+                                                <Setter Property="FontSize" Value="12" />
+                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                            </Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource TextBoxBaseStyle}">
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                                <Setter Property="Height" Value="26" />
+                                            </Style>
+                                        </Grid.Resources>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="车牌" />
+                                        <pf:SearchComboBox Grid.Row="0" Grid.Column="1"
+                                            ItemsSource="{Binding DataContext.PlateOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            SelectedItem="{Binding VehiclePlate, Mode=TwoWay}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="3" Text="客户" />
+                                        <pf:SearchComboBox Grid.Row="0" Grid.Column="4"
+                                            ItemsSource="{Binding DataContext.CustomerOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            SelectedItem="{Binding CustomerName, Mode=TwoWay}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="6" Text="货物" />
+                                        <TextBox   Grid.Row="0" Grid.Column="7" Text="{Binding GoodsName, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="首重(kg)" />
+                                        <TextBox   Grid.Row="2" Grid.Column="1" Text="{Binding FirstWeight, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="3" Text="二次重(kg)" />
+                                        <TextBox   Grid.Row="2" Grid.Column="4" Text="{Binding SecondWeight, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="6" Text="单价" />
+                                        <TextBox   Grid.Row="2" Grid.Column="7" Text="{Binding PricePerUnit, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="备注" />
+                                        <TextBox   Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="7" Text="{Binding Remark, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+                                    <TextBlock Margin="0,6,0,0" FontSize="11"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Text="提示：保存时自动重算毛重/皮重/净重/金额；修改将记入日志。" />
+                                </StackPanel>
+                            </Border>
+
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="16" />
@@ -371,9 +452,9 @@
                                         FontSize="11"
                                         Foreground="{DynamicResource SecondaryTextBrush}"
                                         Text="首次称重图片" />
-                                    <pf:ImageViewer Height="200" ImgPath="{Binding FirstWeighImagePath}">
+                                    <pf:ImageViewer Height="200" Uri="{Binding FirstWeighImagePath, Converter={StaticResource PathToUri}}">
                                         <pf:ImageViewer.Style>
-                                            <Style TargetType="pf:ImageViewer">
+                                            <Style TargetType="pf:ImageViewer" BasedOn="{StaticResource {x:Type pf:ImageViewer}}">
                                                 <Setter Property="Visibility" Value="Visible" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding FirstWeighImagePath}" Value="{x:Null}">
@@ -405,9 +486,9 @@
                                         FontSize="11"
                                         Foreground="{DynamicResource SecondaryTextBrush}"
                                         Text="二次称重图片" />
-                                    <pf:ImageViewer Height="200" ImgPath="{Binding SecondWeighImagePath}">
+                                    <pf:ImageViewer Height="200" Uri="{Binding SecondWeighImagePath, Converter={StaticResource PathToUri}}">
                                         <pf:ImageViewer.Style>
-                                            <Style TargetType="pf:ImageViewer">
+                                            <Style TargetType="pf:ImageViewer" BasedOn="{StaticResource {x:Type pf:ImageViewer}}">
                                                 <Setter Property="Visibility" Value="Visible" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SecondWeighImagePath}" Value="{x:Null}">
@@ -434,6 +515,7 @@
                                     </TextBlock>
                                 </StackPanel>
                             </Grid>
+                          </StackPanel>
                         </DataTemplate>
                     </DataGrid.RowDetailsTemplate>
                     <DataGrid.Columns>

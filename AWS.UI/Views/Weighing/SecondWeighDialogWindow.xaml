@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pf="clr-namespace:PF.UI.Controls;assembly=PF.UI.Controls"
+    xmlns:conv="clr-namespace:AWS.UI.Converters"
     Title="二次称重"
     Width="440"
     ResizeMode="NoResize"
@@ -11,6 +12,7 @@
 
     <pf:Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis" />
+        <conv:PathToUriConverter x:Key="PathToUri" />
         <Style x:Key="LabelStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="FontSize" Value="12" />
@@ -305,9 +307,9 @@
                 Style="{StaticResource LabelStyle}"
                 Text="首次称重图片" />
             <!--  有图片：ImageViewer  -->
-            <pf:ImageViewer Height="200" ImgPath="{Binding QueueItem.FirstWeighImagePath}">
+            <pf:ImageViewer Height="200" Uri="{Binding QueueItem.FirstWeighImagePath, Converter={StaticResource PathToUri}}">
                 <pf:ImageViewer.Style>
-                    <Style TargetType="pf:ImageViewer">
+                    <Style TargetType="pf:ImageViewer" BasedOn="{StaticResource {x:Type pf:ImageViewer}}">
                         <Setter Property="Visibility" Value="Visible" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding QueueItem.FirstWeighImagePath}" Value="{x:Null}">
@@ -347,9 +349,9 @@
                 Margin="0,0,0,6"
                 Style="{StaticResource LabelStyle}"
                 Text="二次称重图片" />
-            <pf:ImageViewer Height="200" ImgPath="{Binding CapturedImagePath}">
+            <pf:ImageViewer Height="200" Uri="{Binding CapturedImagePath, Converter={StaticResource PathToUri}}">
                 <pf:ImageViewer.Style>
-                    <Style TargetType="pf:ImageViewer">
+                    <Style TargetType="pf:ImageViewer" BasedOn="{StaticResource {x:Type pf:ImageViewer}}">
                         <Setter Property="Visibility" Value="Visible" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding CapturedImagePath}" Value="{x:Null}">

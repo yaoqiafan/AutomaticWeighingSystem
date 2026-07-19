@@ -40,8 +40,11 @@ public class WeighingViewModel : BindableBase, INavigationAware
     public bool IsCameraConnected
     {
         get => _isCameraConnected;
-        private set => SetProperty(ref _isCameraConnected, value);
+        private set { SetProperty(ref _isCameraConnected, value); RaisePropertyChanged(nameof(IsCameraDisconnected)); }
     }
+
+    /// <summary>摄像机未连接（用于"摄像机未连接"提示的可见性）。</summary>
+    public bool IsCameraDisconnected => !IsCameraConnected;
 
     private static readonly SKColor[] _categoryColors =
     [
@@ -134,6 +137,10 @@ public class WeighingViewModel : BindableBase, INavigationAware
     public bool HasCapturedWeight => _capturedWeight.HasValue;
 
     public ObservableCollection<GoodsCategory> GoodsCategories { get; } = [];
+
+    // 基础数据维护的车牌 / 客户列表（供 SearchComboBox 下拉选择）
+    public ObservableCollection<string> PlateOptions { get; } = [];
+    public ObservableCollection<string> CustomerOptions { get; } = [];
 
     // ── 等待队列 ────────────────────────────────────────────
     public ObservableCollection<WeighingQueue> QueueItems { get; } = [];
@@ -257,8 +264,8 @@ public class WeighingViewModel : BindableBase, INavigationAware
             () => HasCapturedWeight && _selectedCategory != null);
         SaveCategoryPricesCommand = new DelegateCommand(async () => await OnSaveCategoryPricesAsync(), () => IsAdmin);
         CardClickCommand = new DelegateCommand<WeighingQueue>(OnCardClick);
-        DeleteQueueItemCommand = new DelegateCommand<WeighingQueue>(async item => await OnDeleteQueueItemAsync(item));
-        EditQueueCommand = new DelegateCommand<WeighingQueue>(async item => await OnEditQueueAsync(item));
+        DeleteQueueItemCommand = new DelegateCommand<WeighingQueue>(async item => await OnDeleteQueueItemAsync(item), _ => IsAdmin);
+        EditQueueCommand = new DelegateCommand<WeighingQueue>(async item => await OnEditQueueAsync(item), _ => IsAdmin);
         ChartPointDownCommand = new DelegateCommand<ChartPoint>(OnChartPointDown);
 
         _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
@@ -273,6 +280,8 @@ public class WeighingViewModel : BindableBase, INavigationAware
         RaisePropertyChanged(nameof(IsAdmin));
         RaisePropertyChanged(nameof(IsNotAdmin));
         SaveCategoryPricesCommand.RaiseCanExecuteChanged();
+        DeleteQueueItemCommand.RaiseCanExecuteChanged();
+        EditQueueCommand.RaiseCanExecuteChanged();
 
         var chStr = _db.SystemSettings.Find(SettingKeys.CaptureChannel)?.Value;
         if (int.TryParse(chStr, out var ch)) DefaultCaptureChannel = ch;
@@ -316,10 +325,18 @@ public class WeighingViewModel : BindableBase, INavigationAware
     private async Task LoadInitialDataAsync()
     {
         var cats = await _db.GoodsCategories.Where(c => c.IsActive).ToListAsync();
+        var plates = await _db.Vehicles.Where(v => v.IsActive)
+            .OrderBy(v => v.PlateNumber).Select(v => v.PlateNumber).ToListAsync();
+        var customers = await _db.Customers.Where(c => c.IsActive)
+            .OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
         _dispatcher.Invoke(() =>
         {
             GoodsCategories.Clear();
             foreach (var c in cats) GoodsCategories.Add(c);
+            PlateOptions.Clear();
+            foreach (var p in plates) PlateOptions.Add(p);
+            CustomerOptions.Clear();
+            foreach (var n in customers) CustomerOptions.Add(n);
         });
 
         await RefreshQueueAsync();

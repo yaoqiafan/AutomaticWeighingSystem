@@ -59,7 +59,9 @@ public partial class WeighingView : UserControl
             item,
             (id, plate, customer, goods, remark, weight) =>
                 vm.UpdateQueueAsync(id, plate, customer, goods, remark, weight),
-            vm.LogService);
+            vm.LogService,
+            vm.PlateOptions,
+            vm.CustomerOptions);
 
         var dialog = new EditQueueDialogWindow(dialogVm)
         {

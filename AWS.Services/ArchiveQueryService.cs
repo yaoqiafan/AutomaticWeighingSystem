@@ -18,6 +18,9 @@ public class ArchiveQueryService : IArchiveQueryService
         string? customerName = null, string? goodsName = null)
         => _archive.QueryAsync(year, from, to, vehiclePlate, customerName, goodsName);
 
+    public Task UpdateAsync(int year, WeighingArchiveRecord record)
+        => _archive.UpdateAsync(year, record);
+
     public Task DeleteAsync(int year, long id)
         => _archive.DeleteAsync(year, id);
 

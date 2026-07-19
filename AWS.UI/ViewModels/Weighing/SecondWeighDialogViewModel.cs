@@ -2,6 +2,7 @@ using AWS.Core.Entities;
 using AWS.Core.Interfaces;
 using Prism.Commands;
 using Prism.Mvvm;
+using System.IO;
 using System.Windows.Threading;
 
 namespace AWS.UI.ViewModels.Weighing;
@@ -127,8 +128,20 @@ public class SecondWeighDialogViewModel : BindableBase
         // 同步抓取二次称重图片
         if (_camera.IsLoggedIn)
         {
-            var path = _imageStorage.BuildPath(QueueItem.TicketNo, "second");
-            CapturedImagePath = await _camera.CaptureJpegAsync(_captureChannel, path);
+            // 每次采集使用唯一文件名：否则重复采集会写回同一路径，
+            // 既触发不了 SetProperty 变更通知，也会命中 WPF 的图像 URI 缓存导致界面不刷新。
+            var path = _imageStorage.BuildPath(QueueItem.TicketNo, $"second_{DateTime.Now:HHmmssfff}");
+            var newPath = await _camera.CaptureJpegAsync(_captureChannel, path);
+            if (newPath == null) return;
+
+            // 删除上一张未确认的采集图，避免多次采集产生残留文件
+            var previous = CapturedImagePath;
+            CapturedImagePath = newPath;
+            if (!string.IsNullOrEmpty(previous) &&
+                !string.Equals(previous, newPath, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(previous); } catch { /* 残留清理失败不影响流程 */ }
+            }
         }
     }
 

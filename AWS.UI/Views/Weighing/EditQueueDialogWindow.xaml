@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pf="clr-namespace:PF.UI.Controls;assembly=PF.UI.Controls"
+    xmlns:conv="clr-namespace:AWS.UI.Converters"
     Title="查看 / 编辑磅单"
     Width="440"
     Background="{DynamicResource WindowBrush}"
@@ -11,6 +12,7 @@
     WindowStartupLocation="CenterOwner">
 
     <pf:Window.Resources>
+        <conv:PathToUriConverter x:Key="PathToUri" />
         <Style x:Key="LabelStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="FontSize" Value="12" />
@@ -71,24 +73,22 @@
                     Margin="0,0,0,4"
                     Style="{StaticResource LabelStyle}"
                     Text="车牌号" />
-                <TextBox
+                <pf:SearchComboBox
                     Height="32"
-                    Padding="8,0"
-                    VerticalContentAlignment="Center"
                     FontSize="13"
-                    Text="{Binding VehiclePlate, UpdateSourceTrigger=PropertyChanged}" />
+                    ItemsSource="{Binding PlateOptions}"
+                    SelectedItem="{Binding VehiclePlate, Mode=TwoWay}" />
             </StackPanel>
             <StackPanel Grid.Row="0" Grid.Column="2">
                 <TextBlock
                     Margin="0,0,0,4"
                     Style="{StaticResource LabelStyle}"
                     Text="客户名称" />
-                <TextBox
+                <pf:SearchComboBox
                     Height="32"
-                    Padding="8,0"
-                    VerticalContentAlignment="Center"
                     FontSize="13"
-                    Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" />
+                    ItemsSource="{Binding CustomerOptions}"
+                    SelectedItem="{Binding CustomerName, Mode=TwoWay}" />
             </StackPanel>
 
             <StackPanel Grid.Row="2" Grid.Column="0">
@@ -138,9 +138,9 @@
                 Style="{StaticResource LabelStyle}"
                 Text="首次称重图片" />
             <!--  有图片：ImageViewer  -->
-            <pf:ImageViewer Height="220" ImgPath="{Binding QueueItem.FirstWeighImagePath}">
+            <pf:ImageViewer Height="220" Uri="{Binding QueueItem.FirstWeighImagePath, Converter={StaticResource PathToUri}}">
                 <pf:ImageViewer.Style>
-                    <Style TargetType="pf:ImageViewer">
+                    <Style TargetType="pf:ImageViewer" BasedOn="{StaticResource {x:Type pf:ImageViewer}}">
                         <Setter Property="Visibility" Value="Visible" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding QueueItem.FirstWeighImagePath}" Value="{x:Null}">

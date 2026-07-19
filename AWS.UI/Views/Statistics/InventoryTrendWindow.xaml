@@ -81,6 +81,7 @@
         <!--  趋势图  -->
         <lvc:CartesianChart
             Grid.Row="1"
+            Background="Transparent"
             LegendPosition="Right"
             LegendTextPaint="{x:Static charts:ChartPaints.TooltipText}"
             Series="{Binding InventorySeries}"

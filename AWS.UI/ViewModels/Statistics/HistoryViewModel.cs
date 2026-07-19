@@ -19,6 +19,12 @@ public class HistoryViewModel : BindableBase, INavigationAware
     private readonly IExportService _export;
     private readonly ILogService _log;
     private readonly AwsDbContext _db;
+    private readonly IUserService _userService;
+
+    // 查询时缓存每条收货记录的原始快照（键：年份:Id），用于保存修改时生成"旧→新"变更日志
+    private readonly Dictionary<string, WeighingArchiveRecord> _originalSnapshots = [];
+
+    public bool IsAdmin => _userService.IsAdmin;
 
     public event Action<List<WeighingArchiveRecord>, int>? ShowChartRequested;
 
@@ -57,6 +63,10 @@ public class HistoryViewModel : BindableBase, INavigationAware
 
     private string _customerNameFilter = string.Empty;
     public string CustomerNameFilter { get => _customerNameFilter; set => SetProperty(ref _customerNameFilter, value); }
+
+    // 基础数据维护的车牌 / 客户列表（供归档编辑区 SearchComboBox 选择）
+    public ObservableCollection<string> PlateOptions { get; } = [];
+    public ObservableCollection<string> CustomerOptions { get; } = [];
 
     public ObservableCollection<string?> AvailableGoods { get; } = [];
     private string? _selectedGoods;
@@ -170,23 +180,25 @@ public class HistoryViewModel : BindableBase, INavigationAware
     public DelegateCommand ShowAllChartCommand { get; }
     public DelegateCommand SwitchToWeighingCommand { get; }
     public DelegateCommand SwitchToDeliveryCommand { get; }
+    public DelegateCommand<WeighingArchiveRecord> SaveWeighingEditCommand { get; }
 
     public HistoryViewModel(IArchiveQueryService archive, IDeliveryService delivery,
-        IExportService export, ILogService log, AwsDbContext db)
+        IExportService export, ILogService log, AwsDbContext db, IUserService userService)
     {
         _archive = archive;
         _delivery = delivery;
         _export = export;
         _log = log;
         _db = db;
+        _userService = userService;
 
         QueryCommand        = new DelegateCommand(async () => await QueryAsync());
         ResetFilterCommand  = new DelegateCommand(ResetFilter);
-        ExportCommand       = new DelegateCommand(async () => await ExportAsync(), () => RecordCount > 0);
+        ExportCommand       = new DelegateCommand(async () => await ExportAsync(), () => IsAdmin && RecordCount > 0);
         DeleteWeighingCommand = new DelegateCommand(async () => await DeleteWeighingAsync(),
-            () => SelectedWeighingRecords.Count > 0);
+            () => IsAdmin && SelectedWeighingRecords.Count > 0);
         DeleteDeliveryCommand = new DelegateCommand(async () => await DeleteDeliveryAsync(),
-            () => SelectedDeliveryRecords.Count > 0);
+            () => IsAdmin && SelectedDeliveryRecords.Count > 0);
         ShowChartCommand    = new DelegateCommand<string>(
             chartTypeStr =>
             {
@@ -199,11 +211,13 @@ public class HistoryViewModel : BindableBase, INavigationAware
             () => _allWeighingRecords.Count >= 2);
         SwitchToWeighingCommand = new DelegateCommand(() => ActiveType = RecordType.Weighing);
         SwitchToDeliveryCommand = new DelegateCommand(() => ActiveType = RecordType.Delivery);
+        SaveWeighingEditCommand = new DelegateCommand<WeighingArchiveRecord>(async r => await SaveWeighingEditAsync(r));
     }
 
     public async void OnNavigatedTo(NavigationContext ctx)
     {
         await LoadGoodsAsync();
+        await LoadPlateCustomerAsync();
         await QueryAsync();
     }
 
@@ -218,6 +232,18 @@ public class HistoryViewModel : BindableBase, INavigationAware
         AvailableGoods.Add(null);
         foreach (var g in goods) AvailableGoods.Add(g);
         SelectedGoods = null;
+    }
+
+    private async Task LoadPlateCustomerAsync()
+    {
+        var plates = await _db.Vehicles.Where(v => v.IsActive)
+            .OrderBy(v => v.PlateNumber).Select(v => v.PlateNumber).ToListAsync();
+        var customers = await _db.Customers.Where(c => c.IsActive)
+            .OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
+        PlateOptions.Clear();
+        foreach (var p in plates) PlateOptions.Add(p);
+        CustomerOptions.Clear();
+        foreach (var n in customers) CustomerOptions.Add(n);
     }
 
     private async Task QueryAsync()
@@ -249,6 +275,20 @@ public class HistoryViewModel : BindableBase, INavigationAware
             all.AddRange(await _archive.QueryAsync(year, DateFrom, DateTo, plate, customer, goods));
 
         _allWeighingRecords = all.OrderByDescending(r => r.ArchivedAt).ToList();
+
+        // 缓存原始快照，供保存修改时对比生成变更日志
+        _originalSnapshots.Clear();
+        foreach (var r in _allWeighingRecords)
+            _originalSnapshots[SnapshotKey(r)] = Clone(r);
+
+        // 保证已加载记录里出现的车牌/客户都在下拉选项中，避免编辑时选不中导致原值被清空
+        foreach (var p in _allWeighingRecords.Select(r => r.VehiclePlate)
+                     .Where(v => !string.IsNullOrWhiteSpace(v)).Distinct())
+            if (!PlateOptions.Contains(p!)) PlateOptions.Add(p!);
+        foreach (var c in _allWeighingRecords.Select(r => r.CustomerName)
+                     .Where(v => !string.IsNullOrWhiteSpace(v)).Distinct())
+            if (!CustomerOptions.Contains(c)) CustomerOptions.Add(c);
+
         RecordCount = _allWeighingRecords.Count;
         TotalWeight = Math.Round(_allWeighingRecords.Sum(r => r.NetWeight), 1);
         TotalAmount = Math.Round(_allWeighingRecords.Sum(r => r.TotalAmount ?? 0), 2);
@@ -379,5 +419,95 @@ public class HistoryViewModel : BindableBase, INavigationAware
         UpdatePagedDeliveryRecords();
         ExportCommand.RaiseCanExecuteChanged();
         _log.Warn($"已删除 {success}/{toDelete.Count} 条送货记录", "历史查询");
+    }
+
+    // ── 收货档案修改 ─────────────────────────────────────────
+    private async Task SaveWeighingEditAsync(WeighingArchiveRecord? record)
+    {
+        if (record == null) return;
+        if (!IsAdmin)
+        {
+            System.Windows.MessageBox.Show("仅管理员可修改档案数据。", "无权限",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        int year = record.ArchivedAt.Year;
+        var key = SnapshotKey(record);
+        _originalSnapshots.TryGetValue(key, out var original);
+
+        // 重算派生字段，保证毛重/皮重/净重/金额始终一致
+        record.GrossWeight = Math.Max(record.FirstWeight, record.SecondWeight);
+        record.TareWeight  = Math.Min(record.FirstWeight, record.SecondWeight);
+        record.NetWeight   = record.GrossWeight - record.TareWeight;
+        if (record.PricePerUnit is > 0)
+            record.TotalAmount = Math.Round(record.NetWeight * record.PricePerUnit.Value, 2);
+
+        var changes = original != null ? BuildChanges(original, record) : "（无原始快照）";
+        if (original != null && changes.Length == 0)
+        {
+            System.Windows.MessageBox.Show("没有检测到任何修改。", "提示",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        if (System.Windows.MessageBox.Show(
+                $"确认保存对磅单 {record.TicketNo} 的修改？\n\n{changes}",
+                "确认修改", System.Windows.MessageBoxButton.YesNo,
+                System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            await _archive.UpdateAsync(year, record);
+            var op = _userService.CurrentUser?.Username ?? "未知";
+            _log.Warn($"修改收货档案 {record.TicketNo}（{op}）：{changes.Replace(Environment.NewLine, "；")}", "档案修改");
+
+            _originalSnapshots[key] = Clone(record);
+            TotalWeight = Math.Round(_allWeighingRecords.Sum(r => r.NetWeight), 1);
+            TotalAmount = Math.Round(_allWeighingRecords.Sum(r => r.TotalAmount ?? 0), 2);
+            UpdatePagedWeighingRecords();   // 重新绑定行，刷新派生列显示
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"保存修改失败 {record.TicketNo}：{ex.Message}", "档案修改");
+            System.Windows.MessageBox.Show($"保存失败：{ex.Message}", "错误",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+        }
+    }
+
+    private static string SnapshotKey(WeighingArchiveRecord r) => $"{r.ArchivedAt.Year}:{r.Id}";
+
+    private static WeighingArchiveRecord Clone(WeighingArchiveRecord r) => new()
+    {
+        Id = r.Id, TicketNo = r.TicketNo, VehiclePlate = r.VehiclePlate,
+        CustomerName = r.CustomerName, GoodsName = r.GoodsName,
+        FirstWeighTime = r.FirstWeighTime, FirstWeight = r.FirstWeight,
+        SecondWeighTime = r.SecondWeighTime, SecondWeight = r.SecondWeight,
+        GrossWeight = r.GrossWeight, TareWeight = r.TareWeight, NetWeight = r.NetWeight,
+        OperatorName = r.OperatorName, ArchivedAt = r.ArchivedAt,
+        PricePerUnit = r.PricePerUnit, TotalAmount = r.TotalAmount, Remark = r.Remark,
+        FirstWeighImagePath = r.FirstWeighImagePath, SecondWeighImagePath = r.SecondWeighImagePath,
+    };
+
+    private static string BuildChanges(WeighingArchiveRecord o, WeighingArchiveRecord n)
+    {
+        var lines = new List<string>();
+        void Cmp(string label, object? a, object? b)
+        {
+            var sa = a?.ToString() ?? string.Empty;
+            var sb = b?.ToString() ?? string.Empty;
+            if (sa != sb) lines.Add($"{label}：{sa} → {sb}");
+        }
+        Cmp("车牌", o.VehiclePlate, n.VehiclePlate);
+        Cmp("客户", o.CustomerName, n.CustomerName);
+        Cmp("货物", o.GoodsName, n.GoodsName);
+        Cmp("首重", o.FirstWeight, n.FirstWeight);
+        Cmp("二次重", o.SecondWeight, n.SecondWeight);
+        Cmp("净重", o.NetWeight, n.NetWeight);
+        Cmp("单价", o.PricePerUnit, n.PricePerUnit);
+        Cmp("金额", o.TotalAmount, n.TotalAmount);
+        Cmp("备注", o.Remark, n.Remark);
+        return string.Join(Environment.NewLine, lines);
     }
 }
